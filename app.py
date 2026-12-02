@@ -1,0 +1,252 @@
+"""
+WYZ ATELIER — Wool. Yarn. Zen.
+Version Python (Flask) du site : remplace le JavaScript (produits, filtres,
+tri, panier, favoris, formulaires) par du code serveur.
+
+Lancer :  pip install flask   puis   python app.py
+"""
+
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+
+app = Flask(__name__)
+app.secret_key = "change-this-secret-key"  # à changer en production
+
+
+# ==========================================
+# 1. PRODUITS
+# ==========================================
+
+PRODUCTS = [
+    {"id": 1, "name": "Blush Crochet Bag", "category": "bags", "price": 280,
+     "badge": "Bestseller", "description": "A handmade bag with a soft and elegant touch.",
+     "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=700"},
+    {"id": 2, "name": "Daisy Flower Bouquet", "category": "flowers", "price": 150,
+     "badge": "Handmade", "description": "A little bouquet that never fades.",
+     "image": "https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=700"},
+    {"id": 3, "name": "Cute Crochet Bear", "category": "toys", "price": 190,
+     "badge": "Popular", "description": "A cute handmade companion.",
+     "image": "https://images.unsplash.com/photo-1559454403-b8fb88521f11?w=700"},
+    {"id": 4, "name": "Soft Home Cushion", "category": "decor", "price": 220,
+     "badge": "New", "description": "Add a cozy touch to your space.",
+     "image": "https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?w=700"},
+    {"id": 5, "name": "Mini Pink Tote", "category": "bags", "price": 240,
+     "badge": "New", "description": "A lovely everyday crochet bag.",
+     "image": "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=700"},
+    {"id": 6, "name": "Sunflower Crochet", "category": "flowers", "price": 85,
+     "badge": "Cute gift", "description": "A cheerful handmade sunflower.",
+     "image": "https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=700"},
+    {"id": 7, "name": "Little Bunny", "category": "toys", "price": 175,
+     "badge": "Handmade", "description": "A sweet little crochet bunny.",
+     "image": "https://images.unsplash.com/photo-1559454403-b8fb88521f11?w=700"},
+    {"id": 8, "name": "Crochet Wall Decor", "category": "decor", "price": 130,
+     "badge": "Limited", "description": "A decorative handmade detail.",
+     "image": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=700"},
+]
+
+PRODUCTS_BY_ID = {p["id"]: p for p in PRODUCTS}
+
+FILTERS = [("all", "All"), ("bags", "Bags"), ("flowers", "Flowers"),
+           ("toys", "Toys"), ("decor", "Decor")]
+
+SORTS = [("featured", "Featured"), ("low", "Price: Low to High"),
+         ("high", "Price: High to Low"), ("new", "Newest")]
+
+
+# ==========================================
+# 2. PANIER ET FAVORIS (session = localStorage)
+# ==========================================
+
+def get_cart():
+    """Panier : {id_produit (str): quantité}"""
+    return session.setdefault("cart", {})
+
+
+def get_favorites():
+    """Favoris : liste d'identifiants de produits"""
+    return session.setdefault("favorites", [])
+
+
+def cart_details():
+    """Retourne (lignes, total, nombre d'articles)."""
+    lines, total, count = [], 0, 0
+    for pid, qty in get_cart().items():
+        product = PRODUCTS_BY_ID.get(int(pid))
+        if not product:
+            continue
+        subtotal = product["price"] * qty
+        lines.append({"product": product, "quantity": qty, "subtotal": subtotal})
+        total += subtotal
+        count += qty
+    return lines, total, count
+
+
+def back(anchor):
+    """Revient sur la page d'accueil, au même endroit, avec le même filtre/tri."""
+    return redirect(url_for("index",
+                            category=session.get("category", "all"),
+                            sort=session.get("sort", "featured"),
+                            _anchor=anchor))
+
+
+# ==========================================
+# 3. PAGE D'ACCUEIL (affichage + filtre + tri)
+# ==========================================
+
+@app.route("/")
+def index():
+    category = request.args.get("category", "all")
+    sort = request.args.get("sort", "featured")
+    if category not in dict(FILTERS):
+        category = "all"
+    if sort not in dict(SORTS):
+        sort = "featured"
+    session["category"], session["sort"] = category, sort
+
+    products = list(PRODUCTS)
+
+    if category != "all":
+        products = [p for p in products if p["category"] == category]
+
+    if sort == "low":
+        products.sort(key=lambda p: p["price"])
+    elif sort == "high":
+        products.sort(key=lambda p: p["price"], reverse=True)
+    elif sort == "new":
+        products.reverse()
+
+    favorites = get_favorites()
+    cart_lines, cart_total, cart_count = cart_details()
+
+    return render_template(
+        "index.html",
+        products=products,
+        filters=FILTERS,
+        sorts=SORTS,
+        current_filter=category,
+        current_sort=sort,
+        favorite_ids=favorites,
+        favorite_products=[PRODUCTS_BY_ID[i] for i in favorites if i in PRODUCTS_BY_ID],
+        cart_lines=cart_lines,
+        cart_total=cart_total,
+        cart_count=cart_count,
+    )
+
+
+# ==========================================
+# 4. PANIER
+# ==========================================
+
+@app.post("/cart/add/<int:product_id>")
+def add_to_cart(product_id):
+    if product_id in PRODUCTS_BY_ID:
+        cart = get_cart()
+        cart[str(product_id)] = cart.get(str(product_id), 0) + 1
+        session.modified = True
+    return back("shop")
+
+
+@app.post("/cart/change/<int:product_id>/<int:amount>")
+def change_quantity(product_id, amount):
+    """amount = 1 (plus) ou 0 (moins) — évite les nombres négatifs dans l'URL."""
+    cart = get_cart()
+    key = str(product_id)
+    if key in cart:
+        cart[key] += 1 if amount == 1 else -1
+        if cart[key] <= 0:
+            del cart[key]
+        session.modified = True
+    return back("cart")
+
+
+@app.post("/cart/remove/<int:product_id>")
+def remove_from_cart(product_id):
+    get_cart().pop(str(product_id), None)
+    session.modified = True
+    return back("cart")
+
+
+@app.post("/checkout")
+def checkout():
+    _, total, _ = cart_details()
+    if total == 0:
+        flash("Your cart is empty!", "cart")
+    else:
+        flash(f"Your order total is {total} MAD. This is a demonstration website. "
+              "Online payment is not connected yet.", "cart")
+    return back("cart")
+
+
+# ==========================================
+# 5. FAVORIS
+# ==========================================
+
+@app.post("/favorite/toggle/<int:product_id>")
+def toggle_favorite(product_id):
+    favorites = get_favorites()
+    if product_id in favorites:
+        favorites.remove(product_id)
+    elif product_id in PRODUCTS_BY_ID:
+        favorites.append(product_id)
+    session.modified = True
+    return back(request.form.get("anchor", "shop"))
+
+
+# ==========================================
+# 6. FORMULAIRES
+# ==========================================
+
+def missing_fields(*names):
+    return [n for n in names if not request.form.get(n, "").strip()]
+
+
+def valid_email(value):
+    return "@" in value and "." in value.split("@")[-1]
+
+
+def valid_budget(value):
+    if not value:
+        return True
+    try:
+        return float(value) >= 0
+    except ValueError:
+        return False
+
+
+@app.post("/custom-order")
+def custom_order():
+    f = request.form
+    if (missing_fields("name", "email", "product", "description")
+            or not valid_email(f["email"]) or not valid_budget(f.get("budget", ""))):
+        flash("Please fill in all required fields correctly.", "custom")
+    else:
+        # Ici : enregistrer en base de données / envoyer un e-mail
+        flash("Thank you! Your custom order form was completed. "
+              "This demo does not send orders yet.", "custom")
+    return back("custom")
+
+
+@app.post("/commission")
+def commission():
+    f = request.form
+    if (missing_fields("name", "email", "title", "details")
+            or not valid_email(f["email"]) or not valid_budget(f.get("budget", ""))):
+        flash("Please fill in all required fields correctly.", "commission")
+    else:
+        flash("Thank you! Your commission request was completed. "
+              "This demo does not send requests yet.", "commission")
+    return back("commissions")
+
+
+@app.post("/newsletter")
+def newsletter():
+    email = request.form.get("email", "").strip()
+    if not valid_email(email):
+        flash("Please enter a valid email address.", "newsletter")
+    else:
+        flash("Thank you for your interest in WYZ Atelier! "
+              "Newsletter subscriptions are not connected yet.", "newsletter")
+    return back("newsletter")
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
