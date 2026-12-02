@@ -1,0 +1,28 @@
+/* Compléments pour les éléments qui étaient générés par le JavaScript */
+
+form { display: inline; }
+.product-image form { display: contents; }
+.product-bottom form { display: block; }
+
+.filter-btn { display: inline-block; cursor: pointer; }
+
+.product-category {
+    display: inline-block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--pink-dark);
+    margin-bottom: 4px;
+}
+
+.cart-quantity { display: flex; align-items: center; gap: 8px; }
+.cart-quantity button { border: none; background: var(--pink); color: var(--brown);
+    width: 30px; height: 30px; border-radius: 50%; }
+
+.favorite-card {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 15px; padding: 15px 20px; background: var(--white); border-radius: var(--radius);
+}
+.favorite-card img { width: 70px; height: 70px; object-fit: cover; border-radius: 12px; }
+.favorite-card button { border: none; background: var(--pink); color: var(--brown);
+    padding: 8px 14px; border-radius: 30px; font-size: 12px; }
