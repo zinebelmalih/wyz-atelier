@@ -1,6 +1,6 @@
 
 (() => {
-const db = supabase.createClient("https://wyzatelier.netlify.app/", "lmrdcyydsftgnacxeetz");
+const db = supabase.createClient("https://lmrdcyydsftgnacxeetz.supabase.co", "sb_publishable_x0GpAOsCCTYEqSKzD-oALQ_et-UGdDW");
 
 // Formulaires
 function connectForm(formId, messageId, table) {
