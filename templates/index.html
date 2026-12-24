@@ -735,3 +735,34 @@
                 <div class="section-label">KIND WORDS</div>
 
                 <h2>Little notes from our customers</h2>
+                            </div>
+        </section>
+
+        <section class="cart-section" id="cart">
+            <h2>Your cart</h2>
+            <div id="cart-items"></div>
+            <div class="cart-total">
+                <h3 id="cart-total">0 MAD</h3>
+                <button class="btn btn-primary" id="checkout-button">Checkout</button>
+            </div>
+        </section>
+
+        <section class="favorites-section" id="favorites">
+            <h2>Your favorites</h2>
+            <div id="favorite-items"></div>
+        </section>
+
+        <section class="newsletter-section" id="newsletter">
+            <h2>Stay in the loop</h2>
+            <form class="newsletter-form" id="newsletter-form">
+                <input type="email" name="email" placeholder="Your email" required>
+                <button type="submit">Subscribe</button>
+            </form>
+            <p id="newsletter-message"></p>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+</body>
+</html>
